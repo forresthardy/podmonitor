@@ -19,3 +19,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+
+# Throwaway QA harness scripts (not part of the shipped app)
+qa-scratch/
