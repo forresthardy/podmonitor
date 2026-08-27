@@ -9,6 +9,11 @@ import {
   type Interest,
 } from '@/db/schema'
 import { AuthError } from '@/lib/auth/errors'
+import {
+  enqueueAcquireTranscript as defaultEnqueueAcquireTranscript,
+  feedTranscriptCandidatesFor,
+  type EnqueueAcquireTranscript,
+} from '@/lib/transcripts/enqueue-acquisition'
 import { scoreEpisode } from './scoring'
 
 /** Bounds a transcript-scoring pass to a prefix, not the whole (potentially hour-long) transcript. */
@@ -29,14 +34,29 @@ export interface ReviewQueueItem {
   matchedInterestId: string | null
 }
 
+export interface MatchEpisodeContext {
+  /** Injected so tests do not need a running pg-boss. */
+  enqueueAcquireTranscript?: EnqueueAcquireTranscript
+}
+
 /**
  * Scores one newly-discovered episode against every user who has at least one active
  * interest, and records a decision per user. Idempotent by the `(episode_id, user_id)`
  * unique index: an existing row — including one the user already confirmed or dismissed —
  * is left untouched, so replaying this (retry, duplicate job) never clobbers a decision.
+ *
+ * An episode that at least one user auto-queues must actually enter the TRANSCRIPT stage —
+ * scoring alone never fetches or transcribes anything. Gated on `status === 'discovered'`
+ * so a replay (duplicate job, retried delivery) never re-enqueues an episode that has
+ * already moved past it; that check, not "was this the first time", is what makes the
+ * enqueue idempotent.
  */
-export async function matchEpisodeForAllUsers(episodeId: string): Promise<void> {
+export async function matchEpisodeForAllUsers(
+  episodeId: string,
+  context: MatchEpisodeContext = {},
+): Promise<void> {
   const db = getDb()
+  const enqueueAcquireTranscript = context.enqueueAcquireTranscript ?? defaultEnqueueAcquireTranscript
 
   const [episode] = await db.select().from(episodes).where(eq(episodes.id, episodeId))
   if (!episode) return
@@ -55,6 +75,8 @@ export async function matchEpisodeForAllUsers(episodeId: string): Promise<void> 
     else interestsByUser.set(interest.userId, [interest])
   }
 
+  let anyAutoQueued = false
+
   for (const [userId, userInterests] of interestsByUser) {
     const result = scoreEpisode(
       { title: episode.title, description: episode.description, transcriptExcerpt },
@@ -64,6 +86,7 @@ export async function matchEpisodeForAllUsers(episodeId: string): Promise<void> 
         weight: interest.weight,
       })),
     )
+    if (result.decision === 'auto_queued') anyAutoQueued = true
 
     await db
       .insert(episodeInterestMatches)
@@ -78,6 +101,12 @@ export async function matchEpisodeForAllUsers(episodeId: string): Promise<void> 
       .onConflictDoNothing({
         target: [episodeInterestMatches.episodeId, episodeInterestMatches.userId],
       })
+  }
+
+  // `discovered` means no transcript-acquisition job has touched this episode yet — the
+  // guard that keeps a replay from re-enqueueing work already in flight or done.
+  if (anyAutoQueued && episode.status === 'discovered') {
+    await enqueueAcquireTranscript(episode.id, feedTranscriptCandidatesFor(episode))
   }
 }
 
@@ -139,9 +168,19 @@ async function tuneInterestWeight(interestId: string | null, delta: number): Pro
   await db.update(interests).set({ weight: nextWeight }).where(eq(interests.id, interestId))
 }
 
-/** Confirming queues the episode for summarization (same effect as an auto-queue) and reinforces the match. */
-export async function confirmMatch(userId: string, matchId: string): Promise<EpisodeInterestMatch> {
+/**
+ * Confirming queues the episode for summarization (same effect as an auto-queue) and
+ * reinforces the match. Enqueues transcript acquisition itself when the episode has not
+ * started the pipeline yet — a borderline match that sat in the review queue would
+ * otherwise never leave `discovered` once a reader confirms it.
+ */
+export async function confirmMatch(
+  userId: string,
+  matchId: string,
+  context: MatchEpisodeContext = {},
+): Promise<EpisodeInterestMatch> {
   const match = await loadPendingReviewMatch(userId, matchId)
+  const enqueueAcquireTranscript = context.enqueueAcquireTranscript ?? defaultEnqueueAcquireTranscript
 
   const [updated] = await getDb()
     .update(episodeInterestMatches)
@@ -151,6 +190,12 @@ export async function confirmMatch(userId: string, matchId: string): Promise<Epi
   if (!updated) throw new Error('confirm update returned no row')
 
   await tuneInterestWeight(match.interestId, WEIGHT_TUNE_DELTA)
+
+  const [episode] = await getDb().select().from(episodes).where(eq(episodes.id, match.episodeId))
+  if (episode && episode.status === 'discovered') {
+    await enqueueAcquireTranscript(episode.id, feedTranscriptCandidatesFor(episode))
+  }
+
   return updated
 }
 
