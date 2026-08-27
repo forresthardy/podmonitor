@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import { getBoss, stopBoss } from './boss'
 import { registerAcquireTranscriptWorker } from './handlers/acquire-transcript'
 import { registerBuildDigestWorker, scheduleBuildDigest } from './handlers/build-digest'
