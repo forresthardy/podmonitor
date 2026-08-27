@@ -54,6 +54,27 @@ export function embedText(text: string, dimensions = DEFAULT_DIMENSIONS): number
 
 export { cosineSimilarity }
 
+/**
+ * Episode descriptions arrive straight from the podcast RSS feed as raw HTML — show-note
+ * markup, sponsor link lists, chapter timestamps — not plain text (confirmed against all
+ * four seed feeds during QA). Left unstripped, tag names and `href`/`target` attribute
+ * text become just as many bag-of-words tokens as the real topical words, so a long
+ * boilerplate-heavy description can outweigh a near-exact title match and push a real
+ * hit below the review threshold. Stripping tags and decoding the handful of entities
+ * feeds commonly use is what makes the cheap pass score topic overlap instead of HTML
+ * noise.
+ */
+function stripHtml(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+}
+
 export function classifyScore(score: number): MatchDecision {
   if (score >= AUTO_QUEUE_THRESHOLD) return 'auto_queued'
   if (score >= REVIEW_THRESHOLD) return 'review'
@@ -72,7 +93,7 @@ export function scoreEpisodeText(
 ): InterestMatchResult {
   if (interests.length === 0) return { score: 0, matchedInterestId: null }
 
-  const episodeVector = embedText(`${episode.title} ${episode.description ?? ''}`)
+  const episodeVector = embedText(`${episode.title} ${stripHtml(episode.description ?? '')}`)
 
   let best: InterestMatchResult = { score: 0, matchedInterestId: null }
   for (const interest of interests) {
