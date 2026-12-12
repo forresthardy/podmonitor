@@ -1,10 +1,15 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import {
+  enqueueAlertEmail as defaultEnqueueAlertEmail,
+  type EnqueueAlertEmail,
+} from '@/lib/alerts/enqueue-alert'
+import {
   episodeInterestMatches,
   episodes,
   interests,
   transcripts,
+  users,
   type EpisodeInterestMatch,
   type Interest,
 } from '@/db/schema'
@@ -37,6 +42,8 @@ export interface ReviewQueueItem {
 export interface MatchEpisodeContext {
   /** Injected so tests do not need a running pg-boss. */
   enqueueAcquireTranscript?: EnqueueAcquireTranscript
+  /** Injected so tests do not need a running pg-boss. */
+  enqueueAlertEmail?: EnqueueAlertEmail
 }
 
 /**
@@ -50,6 +57,9 @@ export interface MatchEpisodeContext {
  * so a replay (duplicate job, retried delivery) never re-enqueues an episode that has
  * already moved past it; that check, not "was this the first time", is what makes the
  * enqueue idempotent.
+ *
+ * Users opted into match alerts also get a debounced `send-alert` job per run that
+ * produced a new auto-queued match for them; see `src/lib/alerts/`.
  */
 export async function matchEpisodeForAllUsers(
   episodeId: string,
@@ -57,6 +67,7 @@ export async function matchEpisodeForAllUsers(
 ): Promise<void> {
   const db = getDb()
   const enqueueAcquireTranscript = context.enqueueAcquireTranscript ?? defaultEnqueueAcquireTranscript
+  const enqueueAlertEmail = context.enqueueAlertEmail ?? defaultEnqueueAlertEmail
 
   const [episode] = await db.select().from(episodes).where(eq(episodes.id, episodeId))
   if (!episode) return
@@ -75,6 +86,16 @@ export async function matchEpisodeForAllUsers(
     else interestsByUser.set(interest.userId, [interest])
   }
 
+  // Alert opt-ins are read once per run; users without the flag never enqueue a job.
+  const alertOptIns = new Set(
+    (
+      await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.alertEmailsOptIn, true))
+    ).map((row) => row.id),
+  )
+
   let anyAutoQueued = false
 
   for (const [userId, userInterests] of interestsByUser) {
@@ -88,7 +109,9 @@ export async function matchEpisodeForAllUsers(
     )
     if (result.decision === 'auto_queued') anyAutoQueued = true
 
-    await db
+    // The unique (episode, user) index is also what gates alert enqueueing: a returned
+    // row means this run created the decision, so it — not a replay — should notify.
+    const [inserted] = await db
       .insert(episodeInterestMatches)
       .values({
         episodeId,
@@ -101,6 +124,11 @@ export async function matchEpisodeForAllUsers(
       .onConflictDoNothing({
         target: [episodeInterestMatches.episodeId, episodeInterestMatches.userId],
       })
+      .returning({ id: episodeInterestMatches.id })
+
+    if (result.decision === 'auto_queued' && inserted && alertOptIns.has(userId)) {
+      await enqueueAlertEmail(userId)
+    }
   }
 
   // `discovered` means no transcript-acquisition job has touched this episode yet — the

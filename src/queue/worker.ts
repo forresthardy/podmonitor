@@ -5,14 +5,15 @@ import { registerBuildDigestWorker, scheduleBuildDigest } from './handlers/build
 import { registerIngestEpisodeWorker } from './handlers/ingest-episode'
 import { registerLinkInsightsWorker } from './handlers/link-insights'
 import { registerPollFeedsWorker, schedulePollFeeds } from './handlers/poll-feeds'
+import { registerSendAlertWorker } from './handlers/send-alert'
 import { registerSummarizeEpisodeWorker } from './handlers/summarize-episode'
 import { ALL_QUEUES, QUEUES } from './queues'
 
 /**
  * Worker entry point. `poll-feeds`, `ingest-episode`, `acquire-transcript`,
- * `summarize-episode`, `link-insights`, and `build-digest` have real handlers; every other
- * pipeline stage still only logs, since a later PR replaces each of those bodies in turn.
- * Running this process proves the queue round-trips end to end.
+ * `summarize-episode`, `link-insights`, `build-digest`, and `send-alert` have real
+ * handlers; every other pipeline stage still only logs, since a later PR replaces each
+ * of those bodies in turn. Running this process proves the queue round-trips end to end.
  */
 
 /** Stages with a real handler. Everything else gets the placeholder logger below. */
@@ -23,6 +24,7 @@ const IMPLEMENTED_QUEUES: readonly string[] = [
   QUEUES.summarizeEpisode,
   QUEUES.linkInsights,
   QUEUES.buildDigest,
+  QUEUES.sendAlert,
 ]
 
 async function main(): Promise<void> {
@@ -45,6 +47,7 @@ async function main(): Promise<void> {
   await registerLinkInsightsWorker(boss)
   await registerBuildDigestWorker(boss)
   await scheduleBuildDigest(boss)
+  await registerSendAlertWorker(boss)
 
   console.log(`[worker] listening on ${ALL_QUEUES.length} queues`)
 }

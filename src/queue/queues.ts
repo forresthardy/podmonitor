@@ -11,6 +11,7 @@ export const QUEUES = {
   summarizeEpisode: 'summarize-episode',
   linkInsights: 'link-insights',
   buildDigest: 'build-digest',
+  sendAlert: 'send-alert',
 } as const
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES]
@@ -60,6 +61,14 @@ export const QUEUE_OPTIONS: Partial<Record<QueueName, Omit<PgBoss.Queue, 'name'>
   [QUEUES.buildDigest]: {
     // Transient email-provider failures (Resend/SMTP hiccup) are the realistic fault here;
     // a few retries with backoff covers that without parking a week's digest for hours.
+    retryLimit: 3,
+    retryDelay: 5 * 60,
+    retryBackoff: true,
+    expireInSeconds: 15 * 60,
+  },
+  [QUEUES.sendAlert]: {
+    // Same failure mode as the digest — one provider call per job. The debounce means
+    // a retried job usually finds its matches already alerted and sends nothing.
     retryLimit: 3,
     retryDelay: 5 * 60,
     retryBackoff: true,

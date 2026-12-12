@@ -26,6 +26,9 @@ export const episodeStatus = pgEnum('episode_status', [
 
 export const transcriptSource = pgEnum('transcript_source', ['feed_tag', 'asr', 'episode_page'])
 
+/** How often a subscriber wants their digest email. */
+export const digestCadence = pgEnum('digest_cadence', ['weekly', 'daily'])
+
 export const insightRelation = pgEnum('insight_relation', ['extends', 'contradicts', 'echoes'])
 
 /**
@@ -77,6 +80,14 @@ export const users = pgTable(
      * makes, not a side effect of a quiet week.
      */
     weeklyDigestOptIn: boolean('weekly_digest_opt_in').notNull().default(true),
+    /**
+     * Whether the match-alert job may email this account when an episode clears their
+     * auto-queue threshold. Defaults to false — unlike the digest, these arrive unscheduled
+     * and an existing account never asked for them; turning them on is the reader's decision.
+     */
+    alertEmailsOptIn: boolean('alert_emails_opt_in').notNull().default(false),
+    /** Digest email frequency. Weekly keeps the behaviour every existing account had. */
+    digestCadence: digestCadence('digest_cadence').notNull().default('weekly'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex('users_email_unique').on(table.email)],
@@ -189,6 +200,13 @@ export const episodeInterestMatches = pgTable(
     signal: interestMatchSignal('signal').notNull(),
     decision: interestMatchDecision('decision').notNull(),
     reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    /**
+     * Set when an alert email including this match has been sent. Null on everything
+     * not yet sent, which is exactly the query the alert job runs (`decision =
+     * 'auto_queued'` and null here): rate-limited matches simply stay null and ride
+     * the next day's first alert instead of being dropped.
+     */
+    alertedAt: timestamp('alerted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -196,6 +214,24 @@ export const episodeInterestMatches = pgTable(
     uniqueIndex('episode_interest_matches_episode_user_unique').on(table.episodeId, table.userId),
     index('episode_interest_matches_user_decision_idx').on(table.userId, table.decision),
   ],
+)
+
+/**
+ * One row per alert email actually sent: the ledger the daily rate limit counts against.
+ * Written only on a real send (never in dry-run), mirroring how `digests` rows work.
+ */
+export const alertEmails = pgTable(
+  'alert_emails',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+    episodeIds: jsonb('episode_ids').$type<string[]>().notNull().default([]),
+    matchCount: integer('match_count').notNull(),
+  },
+  (table) => [index('alert_emails_user_sent_at_idx').on(table.userId, table.sentAt)],
 )
 
 export const transcripts = pgTable(
@@ -328,3 +364,5 @@ export type Summary = typeof summaries.$inferSelect
 export type Insight = typeof insights.$inferSelect
 export type InsightLink = typeof insightLinks.$inferSelect
 export type Digest = typeof digests.$inferSelect
+export type AlertEmail = typeof alertEmails.$inferSelect
+export type DigestCadence = (typeof digestCadence.enumValues)[number]

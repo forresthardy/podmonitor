@@ -107,6 +107,8 @@ export function settingsViewFixture(overrides: Partial<SettingsView> = {}): Sett
   return {
     email: 'reader@example.com',
     weeklyDigestOptIn: true,
+    digestCadence: 'weekly',
+    alertEmailsOptIn: false,
     interests: [
       { id: 'interest-1', text: 'pricing power', weight: 1 },
       { id: 'interest-2', text: 'AI agents in production', weight: 0.5 },
