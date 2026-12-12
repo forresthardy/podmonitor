@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { FeedImport } from '@/components/feed-import'
 import { SettingsPanel } from '@/components/settings-panel'
 import { deleteJson, getJson, patchJson, postJson } from '@/lib/http-client'
 import type { SettingsView } from '@/lib/settings/types'
@@ -40,6 +41,7 @@ export function SettingsForm({ initialSettings }: { initialSettings: SettingsVie
         })
         setSettings(response.settings)
       }}
+      importSlot={<FeedImport />}
     />
   )
 }

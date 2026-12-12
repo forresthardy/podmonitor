@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import type { SeedShow } from '@/lib/feeds/seed-shows'
 import { useAsyncAction } from './hooks/use-async-action'
 
@@ -12,19 +12,22 @@ import { useAsyncAction } from './hooks/use-async-action'
  * are done after one. Nothing is submitted until they choose to finish, so a half-typed
  * interest never becomes a scoring signal.
  *
- * Subscribing to the four seed shows is stated rather than offered: v1 is scoped to those
- * feeds (spec §non-goals — no arbitrary feed adding yet), and hiding that would leave the
- * reader wondering where the episodes came from.
+ * Subscribing to the four seed shows is stated rather than offered: those feeds are always
+ * monitored. Everything else the reader follows arrives through `importSlot` — the OPML
+ * import — which posts to its own routes and commits independently of this form.
  */
 export function OnboardingForm({
   seedShows,
   suggestions,
   onComplete,
+  importSlot,
 }: {
   seedShows: SeedShow[]
   /** Example interests, shown as one-click starters. */
   suggestions: string[]
   onComplete: (interests: string[]) => Promise<void>
+  /** Optional extra subscription affordance (OPML import) rendered inside the shows card. */
+  importSlot?: ReactNode
 }) {
   const [draft, setDraft] = useState('')
   const [interests, setInterests] = useState<string[]>([])
@@ -124,7 +127,11 @@ export function OnboardingForm({
             </li>
           ))}
         </ul>
-        <p className="muted">These four feeds are what v1 monitors. Adding your own comes later.</p>
+        <p className="muted">
+          These four feeds are monitored out of the box. Import your full subscription list
+          below to monitor everything you already follow.
+        </p>
+        {importSlot}
       </section>
 
       {complete.error ? <p className="error">{complete.error}</p> : null}

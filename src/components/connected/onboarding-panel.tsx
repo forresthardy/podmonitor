@@ -1,6 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { FeedImport } from '@/components/feed-import'
 import { OnboardingForm } from '@/components/onboarding-form'
 import type { SeedShow } from '@/lib/feeds/seed-shows'
 import { postJson } from '@/lib/http-client'
@@ -23,6 +24,7 @@ export function OnboardingPanel({
     <OnboardingForm
       seedShows={seedShows}
       suggestions={suggestions}
+      importSlot={<FeedImport />}
       onComplete={async (interests) => {
         await postJson('/api/onboarding', { interests })
         router.push('/episodes')

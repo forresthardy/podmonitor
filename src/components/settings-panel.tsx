@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import type { SettingsView } from '@/lib/settings/types'
 import { useAsyncAction } from './hooks/use-async-action'
 
@@ -18,11 +18,14 @@ export function SettingsPanel({
   onAddInterest,
   onRemoveInterest,
   onSetDigestOptIn,
+  importSlot,
 }: {
   settings: SettingsView
   onAddInterest: (text: string) => Promise<void>
   onRemoveInterest: (interestId: string) => Promise<void>
   onSetDigestOptIn: (optIn: boolean) => Promise<void>
+  /** Extra subscription affordance (OPML import) shown alongside the interest editor. */
+  importSlot?: ReactNode
 }) {
   const [draft, setDraft] = useState('')
   const add = useAsyncAction(onAddInterest, 'Could not add that interest')
@@ -95,6 +98,8 @@ export function SettingsPanel({
           {add.error ? <p className="error">{add.error}</p> : null}
         </form>
       </section>
+
+      {importSlot}
 
       <section className="card stack">
         <h2>Weekly digest</h2>
