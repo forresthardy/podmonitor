@@ -34,7 +34,7 @@ export async function summarizeTranscript(
 ): Promise<EpisodeSummary> {
   const messages = buildSummarizationPrompt(input)
 
-  const raw = await withRateLimitRetry(
+  const result = await withRateLimitRetry(
     () =>
       deps.provider.complete({
         messages,
@@ -48,7 +48,7 @@ export async function summarizeTranscript(
     },
   )
 
-  const summary = parseEpisodeSummary(raw)
+  const summary = parseEpisodeSummary(result.text)
   assertQuotesAreGrounded(summary.notableQuotes, input.transcriptSegments)
   return summary
 }

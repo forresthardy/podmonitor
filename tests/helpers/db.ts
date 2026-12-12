@@ -6,5 +6,7 @@ import { getDb } from '@/db/client'
  * insights through their foreign keys, so new tables stay covered automatically.
  */
 export async function resetDatabase(): Promise<void> {
-  await getDb().execute(sql`truncate table users, podcasts restart identity cascade`)
+  await getDb().execute(
+    sql`truncate table users, podcasts, app_events, llm_usage restart identity cascade`,
+  )
 }

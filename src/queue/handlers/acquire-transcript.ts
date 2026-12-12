@@ -3,6 +3,8 @@ import type PgBoss from 'pg-boss'
 import { z } from 'zod'
 import { getDb, type Database } from '@/db/client'
 import { episodes, transcripts } from '@/db/schema'
+import { estimateTranscriptionCostUsd } from '@/lib/llm/pricing'
+import { recordLLMUsage } from '@/lib/llm/usage'
 import {
   acquireTranscript,
   createAcquisitionDeps,
@@ -160,6 +162,28 @@ export async function handleAcquireTranscript(
     })
 
     await enqueueSummarize(episode.id)
+
+    // A transcription is a real cost line even though the sidecar runs on our own VM:
+    // the strategy doc's AI-cost gate must see it. Recorded after the transcript is
+    // durably stored, and never allowed to fail the job that produced it.
+    if (acquired.asr) {
+      const audioMinutes = acquired.asr.durationSec / 60
+      try {
+        await recordLLMUsage(db, {
+          purpose: 'transcribe',
+          provider: 'whisper-sidecar',
+          model: acquired.asr.model,
+          promptTokens: 0,
+          completionTokens: 0,
+          estimatedCostUsd: estimateTranscriptionCostUsd(audioMinutes),
+          latencyMs: null,
+          audioMinutes,
+          metadata: { episodeId: episode.id },
+        })
+      } catch (error) {
+        console.error('[llm-usage] failed to record transcription usage', error)
+      }
+    }
 
     return {
       outcome: 'acquired',

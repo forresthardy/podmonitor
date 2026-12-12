@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDb } from '@/db/client'
-import { episodes, podcasts, summaries, transcripts, users } from '@/db/schema'
+import { episodes, llmUsage, podcasts, summaries, transcripts, users } from '@/db/schema'
 import type { LLMProvider } from '@/lib/llm/types'
 import { handleSummarizeEpisode } from '@/queue/handlers/summarize-episode'
 import { resetDatabase } from '../helpers/db'
@@ -29,7 +29,10 @@ function stubProvider(response: unknown = VALID_SUMMARY): LLMProvider {
   return {
     name: 'stub',
     model: 'stub-model',
-    complete: vi.fn(async () => JSON.stringify(response)),
+    complete: vi.fn(async () => ({
+      text: JSON.stringify(response),
+      usage: { promptTokens: 1200, completionTokens: 400 },
+    })),
   }
 }
 
@@ -120,6 +123,33 @@ describe('handleSummarizeEpisode', () => {
     )
 
     expect(result.summarizedUserIds).toHaveLength(2)
+  })
+
+  it('writes one llm_usage row per completion with the provider-reported tokens', async () => {
+    const episode = await seedEpisodeWithTranscript()
+    const userA = await seedUser('usage-a@example.com')
+
+    await handleSummarizeEpisode(
+      { episodeId: episode.id, userIds: [userA.id] },
+      { isFinalAttempt: false, provider: stubProvider(), enqueueLinkInsights: vi.fn(async () => undefined) },
+    )
+
+    const rows = await getDb().select().from(llmUsage)
+    expect(rows).toHaveLength(1)
+    const row = rows[0]
+    expect(row).toMatchObject({
+      purpose: 'summarize',
+      provider: 'stub',
+      model: 'stub-model',
+      promptTokens: 1200,
+      completionTokens: 400,
+      // The stub provider has no pricing entry: null, not zero.
+      estimatedCostUsd: null,
+      // A fan-out completion serves every target user at once — no single-user attribution.
+      userId: null,
+      metadata: { episodeId: episode.id },
+    })
+    expect(row?.latencyMs).toBeGreaterThanOrEqual(0)
   })
 
   it('is idempotent: a re-delivered job does not re-summarize a user who already has one', async () => {

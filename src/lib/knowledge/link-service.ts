@@ -9,6 +9,7 @@ import {
   insightLinkThreshold,
 } from '@/lib/env'
 import { createLLMProviderFromEnv } from '@/lib/llm/provider'
+import { withUsageRecording } from '@/lib/llm/usage'
 import type { LLMProvider } from '@/lib/llm/types'
 import { selectLinkCandidates, type ScoredCandidate } from './linking'
 import { classifyRelations, type RelationCandidate } from './relation'
@@ -278,10 +279,20 @@ export async function linkSummaryInsights(
     if (ordered.length === 0) continue
 
     // Constructed on first real need so a knowledge base with nothing to link never
-    // requires an LLM key at all.
-    llmProvider ??= createLLMProviderFromEnv()
+    // requires an LLM key at all. Built at most once per run — re-wrapping per insight
+    // would stack recorders and log every call twice. The wrapper is what lands each
+    // relation-classification call in `llm_usage`, attributed to the summary's owner,
+    // since linking is per-user work.
+    if (!llmProvider) {
+      llmProvider = withUsageRecording(createLLMProviderFromEnv(), {
+        db,
+        purpose: 'relation',
+        userId: summary.userId,
+      })
+    }
+    const relationProvider = llmProvider
 
-    const relations = await classifyRelations(llmProvider, {
+    const relations = await classifyRelations(relationProvider, {
       insightText: row.text,
       insightContext: row.context,
       candidates: ordered.map(({ detail }) => detail),

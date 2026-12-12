@@ -11,6 +11,7 @@ import {
 import { appBaseUrl, digestDryRunDefault } from '@/lib/env'
 import { createEmailProviderFromEnv } from '@/lib/email/provider'
 import type { EmailProvider } from '@/lib/email/types'
+import { recordAppEventQuietly } from '@/lib/telemetry/events'
 import { renderAlertEmail, type AlertEmailContent } from './render'
 
 /**
@@ -155,6 +156,9 @@ export async function handleSendAlert(
     episodeIds: matches.map((match) => match.episodeId),
     matchCount: matches.length,
   })
+
+  // Send ledger for the strategy doc's engagement metrics: type only, never content.
+  await recordAppEventQuietly(db, { userId: payload.userId, name: 'alert_email_sent' })
 
   await db
     .update(episodeInterestMatches)

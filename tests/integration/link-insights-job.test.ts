@@ -41,7 +41,10 @@ function relationProvider(relation = 'echoes'): LLMProvider {
   return {
     name: 'stub',
     model: 'stub-model',
-    complete: vi.fn(async () => JSON.stringify({ links: [{ candidate: 1, relation }] })),
+    complete: vi.fn(async () => ({
+      text: JSON.stringify({ links: [{ candidate: 1, relation }] }),
+      usage: { promptTokens: 300, completionTokens: 20 },
+    })),
   }
 }
 

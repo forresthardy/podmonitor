@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getDb, type Database } from '@/db/client'
 import { podcasts } from '@/db/schema'
 import { AuthError } from '@/lib/auth/errors'
+import { recordFirstAppEventQuietly } from '@/lib/telemetry/events'
 import { MAX_IMPORT_FEEDS, isFeedUrl } from './opml'
 
 /**
@@ -46,10 +47,21 @@ export class FeedImportError extends AuthError {
  * `onConflictDoNothing` mirrors `ensureSeedPodcasts`: an existing row is never modified —
  * its title edits and poll history survive an import untouched.
  */
+export interface ImportFeedsOptions {
+  db?: Database
+  /**
+   * Who ran the import — needed to record the `first_opml_import_completed` and
+   * `first_feed_added` onboarding events; the catalogue itself is global, so the
+   * option stays optional for callers that only touch the catalogue.
+   */
+  userId?: string
+}
+
 export async function importFeeds(
   input: unknown,
-  db: Database = getDb(),
+  options: ImportFeedsOptions = {},
 ): Promise<ImportFeedsResult> {
+  const db = options.db ?? getDb()
   const parsed = importSchema.safeParse(input)
   if (!parsed.success) {
     throw new FeedImportError('Provide a non-empty list of feed URLs')
@@ -89,6 +101,22 @@ export async function importFeeds(
   const importedUrls = new Set(inserted.map((row) => row.feedUrl))
   // Anything not inserted already had a row: report it as skipped, not silently dropped.
   const skipped = valid.filter((feedUrl) => !importedUrls.has(feedUrl))
+
+  if (options.userId) {
+    // "Completed" counts a finished import even when every feed was already in the
+    // catalogue — the onboarding step happened either way.
+    await recordFirstAppEventQuietly(db, {
+      userId: options.userId,
+      name: 'first_opml_import_completed',
+    })
+    if (inserted.length > 0) {
+      await recordFirstAppEventQuietly(db, {
+        userId: options.userId,
+        name: 'first_feed_added',
+        metadata: { feedCount: inserted.length },
+      })
+    }
+  }
 
   return { imported: inserted.map((row) => row.feedUrl), skipped, invalid }
 }

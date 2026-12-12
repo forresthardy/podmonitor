@@ -105,7 +105,22 @@ describe('createAnthropicProvider', () => {
 
     const result = await provider().complete({ messages: [{ role: 'user', content: 'x' }] })
 
-    expect(result).toBe('{"a":1}tail')
+    expect(result.text).toBe('{"a":1}tail')
+    expect(result.usage).toBeNull()
+  })
+
+  it('reports the usage block when the response includes one', async () => {
+    handler = () => ({
+      status: 200,
+      body: {
+        content: [{ type: 'text', text: '{"a":1}' }],
+        usage: { input_tokens: 90, output_tokens: 30 },
+      },
+    })
+
+    const result = await provider().complete({ messages: [{ role: 'user', content: 'x' }] })
+
+    expect(result.usage).toEqual({ promptTokens: 90, completionTokens: 30 })
   })
 
   it('throws LLMRateLimitError with retryAfterMs on a 429', async () => {

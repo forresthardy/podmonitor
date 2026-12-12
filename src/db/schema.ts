@@ -13,6 +13,7 @@ import {
   uuid,
   vector,
 } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 
 /** Dimension of the insight embeddings (matches the spec's `vector(1536)`). */
 export const EMBEDDING_DIMENSIONS = 1536
@@ -349,9 +350,87 @@ export const digests = pgTable(
   (table) => [uniqueIndex('digests_user_week_unique').on(table.userId, table.weekOf)],
 )
 
+/**
+ * First-party product events, the raw material of the strategy doc's metric gates
+ * (`docs/strategy.md`): activation, second-week return, email engagement. Type-only by
+ * design — no email content, search text, or summary text is ever stored.
+ */
+export const appEventName = pgEnum('app_event_name', [
+  'account_created',
+  'first_feed_added',
+  'first_opml_import_completed',
+  'first_summary_viewed',
+  'first_kb_search',
+  'digest_email_sent',
+  'alert_email_sent',
+])
+
+export const appEvents = pgTable(
+  'app_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: appEventName('name').notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+  },
+  (table) => [
+    index('app_events_user_name_idx').on(table.userId, table.name),
+    index('app_events_name_occurred_at_idx').on(table.name, table.occurredAt),
+    // `first_*` events must exist at most once per user; the recurring email events are
+    // deliberately exempt (there is one per send). The partial index — not a pre-insert
+    // check — is what makes a concurrent double-fire harmless.
+    uniqueIndex('app_events_first_once_unique')
+      .on(table.userId, table.name)
+      .where(sql`name not in ('digest_email_sent', 'alert_email_sent')`),
+  ],
+)
+
+/**
+ * One row per billable pipeline call: every LLM completion, and every ASR transcription
+ * (see the `transcribe` purpose). This is the ledger the strategy doc's "AI cost < 30% of
+ * revenue" gate reads. Token counts come from the provider's own usage report; the cost
+ * estimate comes from `src/lib/llm/pricing.ts` — the only file to edit when prices move.
+ */
+export const llmUsage = pgTable(
+  'llm_usage',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /**
+     * Null when one call serves many users (summarization fans a single completion out
+     * to every target user) — attributing the full cost to one of them would be a lie.
+     */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Pipeline stage that made the call, e.g. `summarize`, `relation`, `transcribe`. */
+    purpose: text('purpose').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    promptTokens: integer('prompt_tokens').notNull().default(0),
+    completionTokens: integer('completion_tokens').notNull().default(0),
+    /**
+     * Null when the pricing table has no entry for this provider/model: an absent
+     * estimate must stay visibly absent, not masquerade as free.
+     */
+    estimatedCostUsd: real('estimated_cost_usd'),
+    /** Wall-clock duration of the call. Null for transcription (measured nowhere yet). */
+    latencyMs: integer('latency_ms'),
+    /** Audio minutes transcribed; set only on `transcribe` rows. */
+    audioMinutes: real('audio_minutes'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('llm_usage_created_at_idx').on(table.createdAt),
+    index('llm_usage_user_id_idx').on(table.userId),
+  ],
+)
+
 /** The pipeline states an episode can be in, as a TS union for exhaustive UI mapping. */
 export type EpisodeStatus = (typeof episodeStatus.enumValues)[number]
 export type TranscriptSourceName = (typeof transcriptSource.enumValues)[number]
+export type AppEventName = (typeof appEventName.enumValues)[number]
 
 export type User = typeof users.$inferSelect
 export type Session = typeof sessions.$inferSelect
