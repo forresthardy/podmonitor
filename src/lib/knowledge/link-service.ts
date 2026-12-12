@@ -160,7 +160,10 @@ async function createInsightRows(
     ordinal: index + 1,
     text: insight.text,
     context: insight.context,
-    timestampSec: insight.timestampSec,
+    // The column is an integer but the model can emit fractional seconds ("567.4"),
+    // which crashed every link job with a Postgres cast error. Round at the boundary;
+    // sub-second precision carries no meaning on a playback link.
+    timestampSec: insight.timestampSec === null ? null : Math.round(insight.timestampSec),
   }))
 
   const inserted = await db
