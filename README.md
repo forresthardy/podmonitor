@@ -4,9 +4,11 @@ Turn podcast listening into reading: Podcap watches RSS feeds, acquires transcri
 summarizes episodes against your stated interests, and builds a searchable knowledge base
 of insights.
 
-This repository currently contains the **foundation** of v1: the app scaffold, database,
-job queue, and authentication. Feed polling, transcription, summarization, and digests
-land in subsequent PRs on top of this base.
+The full v1 pipeline is built and QA-verified: feed ingestion, transcription, interest matching,
+summarization, a searchable knowledge base, email digests, OPML import, and interest-matched
+alerts. A current overview of the project lives in [docs/project-summary.md](docs/project-summary.md);
+the QA report is in [docs/qa-report.md](docs/qa-report.md) and the commercial strategy in
+[docs/strategy.md](docs/strategy.md).
 
 ## Stack
 
