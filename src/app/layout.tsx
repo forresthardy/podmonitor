@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Podmonitor',
+  title: 'Podcap',
   description: 'Listen once, read in minutes, remember forever.',
 }
 

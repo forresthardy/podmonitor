@@ -8,7 +8,7 @@ export default async function LoginPage() {
 
   return (
     <div className="stack">
-      <h1>Sign in to Podmonitor</h1>
+      <h1>Sign in to Podcap</h1>
       <CredentialsForm mode="login" />
       <p className="muted">
         No account yet? <Link href="/register">Create one</Link>

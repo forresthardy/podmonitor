@@ -20,7 +20,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="stack">
-      <h1>Podmonitor</h1>
+      <h1>Podcap</h1>
       <p className="muted">Signed in as {user.email}</p>
       <InterestManager interests={interests} />
       <ReviewQueue items={reviewItems} />

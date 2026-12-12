@@ -20,7 +20,7 @@ describe('renderDigestEmail', () => {
   it('renders the exact email a real send would use — this is what dry-run mode returns', () => {
     const email = renderDigestEmail(CONTENT, { appUrl: 'https://podmonitor.example.com/dashboard' })
 
-    expect(email.subject).toBe('Your Podmonitor digest: 1 new episode')
+    expect(email.subject).toBe('Your Podcap digest: 1 new episode')
     expect(email.html).toContain('https://podmonitor.example.com/dashboard')
     expect(email.html).toContain('2026-08-24')
     expect(email.text).toContain('https://podmonitor.example.com/dashboard')
@@ -32,7 +32,7 @@ describe('renderDigestEmail', () => {
       { appUrl: 'https://app.example.com' },
     )
 
-    expect(email.subject).toBe('Your Podmonitor digest: 2 new episodes')
+    expect(email.subject).toBe('Your Podcap digest: 2 new episodes')
   })
 
   it('escapes HTML from episode/podcast titles and TL;DRs so LLM/RSS content cannot break the markup', () => {
@@ -54,7 +54,7 @@ describe('renderDigestEmail', () => {
   it('renders a valid (if sparse) email for zero episodes rather than throwing', () => {
     const email = renderDigestEmail({ userId: 'user-1', weekOf: '2026-08-24', episodes: [] }, { appUrl: 'https://app.example.com' })
 
-    expect(email.subject).toBe('Your Podmonitor digest: 0 new episodes')
+    expect(email.subject).toBe('Your Podcap digest: 0 new episodes')
     expect(email.html).toContain('2026-08-24')
   })
 })

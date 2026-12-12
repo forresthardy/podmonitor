@@ -1,6 +1,6 @@
-# Podmonitor
+# Podcap
 
-Turn podcast listening into reading: Podmonitor watches RSS feeds, acquires transcripts,
+Turn podcast listening into reading: Podcap watches RSS feeds, acquires transcripts,
 summarizes episodes against your stated interests, and builds a searchable knowledge base
 of insights.
 
