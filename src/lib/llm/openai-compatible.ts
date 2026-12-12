@@ -1,5 +1,5 @@
 import { LLMProviderError, LLMRateLimitError } from './errors'
-import type { LLMCompletionRequest, LLMProvider } from './types'
+import type { LLMCompletionRequest, LLMCompletionResult, LLMProvider, LLMTokenUsage } from './types'
 
 /**
  * Groq and OpenAI both speak the same `/chat/completions` wire format (Groq is an
@@ -36,11 +36,22 @@ function errorDetail(body: string): string {
   return body
 }
 
+/** Reads the OpenAI `usage` block, returning null when the provider omitted it. */
+function usageFromPayload(payload: unknown): LLMTokenUsage | null {
+  const usage = (payload as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } })
+    ?.usage
+  const promptTokens = typeof usage?.prompt_tokens === 'number' ? usage.prompt_tokens : undefined
+  const completionTokens =
+    typeof usage?.completion_tokens === 'number' ? usage.completion_tokens : undefined
+  if (promptTokens === undefined && completionTokens === undefined) return null
+  return { promptTokens: promptTokens ?? 0, completionTokens: completionTokens ?? 0 }
+}
+
 export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions): LLMProvider {
   return {
     name: options.name,
     model: options.model,
-    async complete(request: LLMCompletionRequest): Promise<string> {
+    async complete(request: LLMCompletionRequest): Promise<LLMCompletionResult> {
       // A relative path (no leading slash) preserves the base's own path segment —
       // Groq's compatible endpoint lives under `/openai/v1`, not the bare origin.
       const endpoint = new URL('chat/completions', `${options.baseUrl.replace(/\/+$/, '')}/`)
@@ -101,7 +112,7 @@ export function createOpenAiCompatibleProvider(options: OpenAiCompatibleOptions)
         )
       }
 
-      return content
+      return { text: content, usage: usageFromPayload(payload) }
     },
   }
 }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { getDb, type Database } from '@/db/client'
 import { episodes, summaries, transcripts, users } from '@/db/schema'
 import { createLLMProviderFromEnv } from '@/lib/llm/provider'
+import { withUsageRecording } from '@/lib/llm/usage'
 import type { LLMProvider } from '@/lib/llm/types'
 import { QuoteTimestampError } from '@/lib/summarize/validate-quotes'
 import { SummaryParseError } from '@/lib/summarize/parse'
@@ -127,7 +128,14 @@ export async function handleSummarizeEpisode(
     return { outcome: 'already_present', episodeId: episode.id, summarizedUserIds: [] }
   }
 
-  const provider = context.provider ?? createLLMProviderFromEnv()
+  // The provider is wrapped so every real completion lands in `llm_usage` — the ledger
+  // the strategy doc's AI-cost gate reads. A completion serves every target user at once
+  // (one call, fanned out), so the row carries no user attribution.
+  const provider = withUsageRecording(context.provider ?? createLLMProviderFromEnv(), {
+    db,
+    purpose: 'summarize',
+    metadata: { episodeId: episode.id },
+  })
 
   try {
     const summary = await summarizeTranscript(

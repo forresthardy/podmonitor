@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDb } from '@/db/client'
-import { digests, episodes, podcasts, summaries, users } from '@/db/schema'
+import { digests, episodes, podcasts, summaries, users, appEvents } from '@/db/schema'
 import type { EmailProvider } from '@/lib/email/types'
 import { handleBuildDigest } from '@/queue/handlers/build-digest'
 import { resetDatabase } from '../helpers/db'
@@ -123,6 +123,11 @@ describe('handleBuildDigest', () => {
     expect(stored).toHaveLength(1)
     expect(stored[0]?.weekOf).toBe('2026-08-24')
     expect(stored[0]?.sentAt).not.toBeNull()
+
+    // Send-ledger event: type only, never content.
+    const events = await getDb().select().from(appEvents).where(eq(appEvents.userId, user.id))
+    expect(events).toHaveLength(1)
+    expect(events[0]?.name).toBe('digest_email_sent')
   })
 
   it('is idempotent: a re-delivered job for an already-sent week does not resend', async () => {

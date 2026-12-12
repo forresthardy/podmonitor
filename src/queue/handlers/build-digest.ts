@@ -16,6 +16,7 @@ import {
 import { appBaseUrl, digestDryRunDefault } from '@/lib/env'
 import { createEmailProviderFromEnv } from '@/lib/email/provider'
 import type { EmailProvider } from '@/lib/email/types'
+import { recordAppEventQuietly } from '@/lib/telemetry/events'
 import { QUEUES } from '../queues'
 
 /**
@@ -138,6 +139,9 @@ async function buildDigestForUser(
     })
     // A concurrent delivery may have inserted it first; the unique index is the arbiter.
     .onConflictDoNothing({ target: [digests.userId, digests.weekOf] })
+
+  // Send ledger for the strategy doc's engagement metrics: type only, never content.
+  await recordAppEventQuietly(db, { userId: user.id, name: 'digest_email_sent' })
 
   return { outcome: 'sent', ...base, content, rendered }
 }

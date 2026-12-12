@@ -17,6 +17,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "metrics": "tsx src/scripts/strategy-metrics.ts",
     "queue:worker": "tsx src/queue/worker.ts"
   },
   "dependencies": {

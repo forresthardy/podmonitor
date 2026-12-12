@@ -131,7 +131,7 @@ export async function classifyRelations(
 ): Promise<InsightRelation[]> {
   if (input.candidates.length === 0) return []
 
-  const raw = await provider.complete({
+  const { text: raw } = await provider.complete({
     messages: buildRelationPrompt(input),
     temperature: 0,
   })

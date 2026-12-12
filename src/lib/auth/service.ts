@@ -2,6 +2,7 @@ import { and, eq, gt, lt } from 'drizzle-orm'
 import { getDb } from '@/db/client'
 import { sessions, users } from '@/db/schema'
 import { sessionTtlDays } from '@/lib/env'
+import { recordAppEventQuietly } from '@/lib/telemetry/events'
 import { parseCredentials } from './credentials'
 import { AuthError } from './errors'
 import { hashPassword, verifyPassword } from './password'
@@ -56,6 +57,7 @@ export async function registerUser(input: unknown): Promise<AuthResult> {
       .returning({ id: users.id, email: users.email })
     const user = inserted[0]
     if (!user) throw new Error('user insert returned no row')
+    await recordAppEventQuietly(getDb(), { userId: user.id, name: 'account_created' })
     return { user, session: await issueSession(user.id) }
   } catch (error) {
     // The unique index on users.email is the single source of truth for "already taken":

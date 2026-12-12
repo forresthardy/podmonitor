@@ -119,7 +119,22 @@ describe('createOpenAiCompatibleProvider', () => {
 
     const result = await provider().complete({ messages: [{ role: 'user', content: 'x' }] })
 
-    expect(result).toBe('{"tldr":"..."}')
+    expect(result.text).toBe('{"tldr":"..."}')
+    expect(result.usage).toBeNull()
+  })
+
+  it('reports the usage block when the provider includes one', async () => {
+    handler = () => ({
+      status: 200,
+      body: {
+        choices: [{ message: { content: '{"tldr":"..."}' } }],
+        usage: { prompt_tokens: 120, completion_tokens: 45 },
+      },
+    })
+
+    const result = await provider().complete({ messages: [{ role: 'user', content: 'x' }] })
+
+    expect(result.usage).toEqual({ promptTokens: 120, completionTokens: 45 })
   })
 
   it('throws LLMRateLimitError with retryAfterMs parsed from the header on a 429', async () => {

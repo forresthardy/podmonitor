@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDb } from '@/db/client'
-import { alertEmails, episodeInterestMatches, episodes, podcasts, users } from '@/db/schema'
+import { alertEmails, episodeInterestMatches, episodes, podcasts, users, appEvents } from '@/db/schema'
 import { handleSendAlert } from '@/lib/alerts/service'
 import type { EmailProvider } from '@/lib/email/types'
 import { resetDatabase } from '../helpers/db'
@@ -131,6 +131,11 @@ describe('handleSendAlert', () => {
       .from(episodeInterestMatches)
       .where(eq(episodeInterestMatches.userId, user.id))
     expect(stored.every((row) => row.alertedAt !== null)).toBe(true)
+
+    // Send-ledger event: type only, never content.
+    const events = await getDb().select().from(appEvents).where(eq(appEvents.userId, user.id))
+    expect(events).toHaveLength(1)
+    expect(events[0]?.name).toBe('alert_email_sent')
   })
 
   it('alerts only auto_queued matches — review and dismissed decisions stay out', async () => {

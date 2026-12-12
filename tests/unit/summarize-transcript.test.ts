@@ -26,7 +26,7 @@ function stubProvider(response: string): LLMProvider {
   return {
     name: 'stub',
     model: 'stub-model',
-    complete: vi.fn(async () => response),
+    complete: vi.fn(async () => ({ text: response, usage: null })),
   }
 }
 

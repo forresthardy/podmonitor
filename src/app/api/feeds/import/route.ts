@@ -15,8 +15,8 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST(request: Request) {
   try {
-    await requireUser()
-    const result = await importFeeds(await readJsonBody(request))
+    const user = await requireUser()
+    const result = await importFeeds(await readJsonBody(request), { userId: user.id })
 
     try {
       if (result.imported.length > 0) {

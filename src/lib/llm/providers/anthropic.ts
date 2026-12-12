@@ -1,5 +1,5 @@
 import { LLMProviderError, LLMRateLimitError } from '../errors'
-import type { LLMCompletionRequest, LLMProvider } from '../types'
+import type { LLMCompletionRequest, LLMCompletionResult, LLMProvider, LLMTokenUsage } from '../types'
 
 export const ANTHROPIC_BASE_URL = 'https://api.anthropic.com'
 export const ANTHROPIC_API_VERSION = '2023-06-01'
@@ -32,6 +32,16 @@ function errorDetail(body: string): string {
   return body
 }
 
+/** Reads the Anthropic `usage` block, returning null when the response omitted it. */
+function usageFromPayload(payload: unknown): LLMTokenUsage | null {
+  const usage = (payload as { usage?: { input_tokens?: unknown; output_tokens?: unknown } })
+    ?.usage
+  const inputTokens = typeof usage?.input_tokens === 'number' ? usage.input_tokens : undefined
+  const outputTokens = typeof usage?.output_tokens === 'number' ? usage.output_tokens : undefined
+  if (inputTokens === undefined && outputTokens === undefined) return null
+  return { promptTokens: inputTokens ?? 0, completionTokens: outputTokens ?? 0 }
+}
+
 /**
  * Anthropic's Messages API is not OpenAI-compatible: the system prompt is a top-level
  * field rather than a `system` message, and the response is a content-block array rather
@@ -45,7 +55,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): LLMP
   return {
     name: 'anthropic',
     model,
-    async complete(request: LLMCompletionRequest): Promise<string> {
+    async complete(request: LLMCompletionRequest): Promise<LLMCompletionResult> {
       const endpoint = new URL('v1/messages', `${baseUrl.replace(/\/+$/, '')}/`)
       const signal = AbortSignal.timeout(timeoutMs)
 
@@ -110,7 +120,7 @@ export function createAnthropicProvider(options: AnthropicProviderOptions): LLMP
         throw new LLMProviderError('anthropic returned no text content', 'anthropic')
       }
 
-      return text
+      return { text, usage: usageFromPayload(payload) }
     },
   }
 }

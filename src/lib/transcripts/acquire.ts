@@ -45,6 +45,11 @@ export interface AcquiredTranscript {
   segments: TranscriptSegment[]
   /** Every attempt, in order, including the ones that failed. */
   attempts: AttemptOutcome[]
+  /**
+   * Set when the source was ASR: what transcribed it and how much audio it covered —
+   * the inputs the transcription-cost estimate (`llm/pricing.ts`) prices from.
+   */
+  asr?: { model: string; durationSec: number }
 }
 
 export class TranscriptAcquisitionError extends Error {
@@ -60,6 +65,8 @@ export class TranscriptAcquisitionError extends Error {
 export interface AsrResult {
   segments: TranscriptSegment[]
   model: string
+  /** Sidecar-reported audio duration; falls back to the last segment's end when absent. */
+  durationSec?: number
 }
 
 /**
@@ -88,7 +95,11 @@ export function createAcquisitionDeps(): AcquisitionDeps {
             baseUrl: whisperSidecarUrl(),
             timeoutMs: whisperSidecarTimeoutMs(),
           })
-          return { segments: result.segments, model: result.model }
+          return {
+            segments: result.segments,
+            model: result.model,
+            durationSec: result.durationSec,
+          }
         },
       ),
   }
@@ -96,6 +107,11 @@ export function createAcquisitionDeps(): AcquisitionDeps {
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** Audio duration implied by the transcript itself, for sidecars that omit `duration_sec`. */
+function maxSegmentEndSec(segments: readonly TranscriptSegment[]): number {
+  return segments.reduce((max, segment) => Math.max(max, segment.end), 0)
 }
 
 /** Attempts one publisher transcript. Returns undefined when it is unusable. */
@@ -160,7 +176,16 @@ async function tryAsr(
       ok: true,
       detail: `transcribed ${result.segments.length} segments with model ${result.model}`,
     })
-    return { source: 'asr', fullText, segments: result.segments, attempts: outcomes }
+    return {
+      source: 'asr',
+      fullText,
+      segments: result.segments,
+      attempts: outcomes,
+      asr: {
+        model: result.model,
+        durationSec: result.durationSec ?? maxSegmentEndSec(result.segments),
+      },
+    }
   } catch (error) {
     outcomes.push({ source: 'asr', url, ok: false, detail: describeError(error) })
     return undefined

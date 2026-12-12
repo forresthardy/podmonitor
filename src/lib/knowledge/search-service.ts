@@ -3,6 +3,7 @@ import { getDb, type Database } from '@/db/client'
 import { episodes, insightLinks, insights, podcasts } from '@/db/schema'
 import { createEmbeddingProviderFromEnv } from '@/lib/embeddings/provider'
 import type { EmbeddingProvider } from '@/lib/embeddings/types'
+import { recordFirstAppEventQuietly } from '@/lib/telemetry/events'
 import type { InsightSearchResult } from './search-view'
 import { crossReferenceViewFrom, type CrossReferenceView } from './summary-view'
 
@@ -165,6 +166,10 @@ export async function searchInsights(
 
   const [queryEmbedding] = await provider.embed([trimmed])
   if (!queryEmbedding) throw new Error('embedding provider returned no vector for the query')
+
+  // Searching the knowledge base is a return-visit signal for the retention gate; only
+  // the fact of a search is recorded, never the query text.
+  await recordFirstAppEventQuietly(db, { userId, name: 'first_kb_search' })
 
   const literal = `[${queryEmbedding.join(',')}]`
 

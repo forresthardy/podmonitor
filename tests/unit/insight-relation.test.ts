@@ -14,7 +14,11 @@ const CANDIDATES = [
 ]
 
 function stubProvider(response: string): LLMProvider {
-  return { name: 'stub', model: 'stub-model', complete: vi.fn(async () => response) }
+  return {
+    name: 'stub',
+    model: 'stub-model',
+    complete: vi.fn(async () => ({ text: response, usage: null })),
+  }
 }
 
 describe('buildRelationPrompt', () => {
