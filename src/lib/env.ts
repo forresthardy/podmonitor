@@ -48,6 +48,18 @@ export function isProduction(): boolean {
   return process.env.NODE_ENV === 'production'
 }
 
+/**
+ * Emails allowed to open the operator surface (/admin and its APIs), comma-separated.
+ * Read lazily like every value here; an unset list means nobody is an operator.
+ */
+export function adminEmails(): string[] {
+  const raw = process.env.ADMIN_EMAILS ?? ''
+  return raw
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => email !== '')
+}
+
 /** Base URL of the Python transcription sidecar (see `sidecar/README.md`). */
 export function whisperSidecarUrl(): string {
   const value = process.env.WHISPER_SIDECAR_URL?.trim()
