@@ -20,10 +20,13 @@ function stubProvider(): EmailProvider & { send: ReturnType<typeof vi.fn> } {
   }
 }
 
-async function seedUser(email: string): Promise<typeof users.$inferSelect> {
+async function seedUser(
+  email: string,
+  overrides: Partial<typeof users.$inferInsert> = {},
+): Promise<typeof users.$inferSelect> {
   const [user] = await getDb()
     .insert(users)
-    .values({ email, passwordHash: 'not-a-real-hash' })
+    .values({ email, passwordHash: 'not-a-real-hash', ...overrides })
     .returning()
   if (!user) throw new Error('failed to seed user')
   return user
@@ -134,7 +137,7 @@ describe('handleBuildDigest', () => {
     const second = await handleBuildDigest({ userId: user.id, weekOf: '2026-08-24' }, { provider })
 
     expect(second.results).toEqual([
-      { outcome: 'already_present', userId: user.id, weekOf: '2026-08-24' },
+      { outcome: 'already_present', userId: user.id, weekOf: '2026-08-24', cadence: 'weekly' },
     ])
     expect(provider.send).toHaveBeenCalledTimes(1)
     expect(await getDb().select().from(digests)).toHaveLength(1)
@@ -152,7 +155,7 @@ describe('handleBuildDigest', () => {
     const result = await handleBuildDigest({ userId: user.id, weekOf: '2026-08-24' }, { provider })
 
     expect(result.results).toEqual([
-      { outcome: 'no_new_summaries', userId: user.id, weekOf: '2026-08-24' },
+      { outcome: 'no_new_summaries', userId: user.id, weekOf: '2026-08-24', cadence: 'weekly' },
     ])
     expect(provider.send).not.toHaveBeenCalled()
   })
@@ -191,5 +194,83 @@ describe('handleBuildDigest', () => {
 
   it('rejects a malformed payload', async () => {
     await expect(handleBuildDigest({ userId: 'not-a-uuid' }, {})).rejects.toThrow()
+  })
+
+  // Scheduling: the digest job now runs daily, and cadence is decided per user.
+  describe('digest cadence', () => {
+    it('sends a daily-cadence user their previous day on a non-Monday', async () => {
+      const user = await seedUser('daily@example.com', { digestCadence: 'daily' })
+      // Wednesday 2026-08-26 13:00 UTC: the daily window is [Aug 25 00:00, Aug 26 00:00).
+      await seedSummary(user.id, {
+        publishedAt: new Date('2026-08-25T08:00:00Z'),
+        createdAt: new Date('2026-08-25T10:00:00Z'),
+      })
+      const provider = stubProvider()
+
+      const result = await handleBuildDigest(
+        {},
+        { provider, now: new Date('2026-08-26T13:00:00Z') },
+      )
+
+      expect(result.results).toEqual([
+        expect.objectContaining({ outcome: 'sent', userId: user.id, weekOf: '2026-08-26', cadence: 'daily' }),
+      ])
+      expect(provider.send).toHaveBeenCalledTimes(1)
+    })
+
+    it('parks a weekly-cadence user on a non-Monday without sending', async () => {
+      const user = await seedUser('weekly@example.com')
+      await seedSummary(user.id, {
+        publishedAt: new Date('2026-08-25T08:00:00Z'),
+        createdAt: new Date('2026-08-25T10:00:00Z'),
+      })
+      const provider = stubProvider()
+
+      const result = await handleBuildDigest(
+        {},
+        { provider, now: new Date('2026-08-26T13:00:00Z') },
+      )
+
+      expect(result.results).toEqual([
+        { outcome: 'not_due', userId: user.id, weekOf: '2026-08-24', cadence: 'weekly' },
+      ])
+      expect(provider.send).not.toHaveBeenCalled()
+      expect(await getDb().select().from(digests)).toHaveLength(0)
+    })
+
+    it('sends the same run per cadence: daily user on Wednesday, weekly user only Monday', async () => {
+      const weekly = await seedUser('w@example.com')
+      const daily = await seedUser('d@example.com', { digestCadence: 'daily' })
+      for (const user of [weekly, daily]) {
+        await seedSummary(user.id, {
+          publishedAt: new Date('2026-08-25T08:00:00Z'),
+          createdAt: new Date('2026-08-25T10:00:00Z'),
+        })
+      }
+      const provider = stubProvider()
+
+      const wednesday = await handleBuildDigest(
+        {},
+        { provider, now: new Date('2026-08-26T13:00:00Z') },
+      )
+      expect(wednesday.results).toEqual([
+        { outcome: 'not_due', userId: weekly.id, weekOf: '2026-08-24', cadence: 'weekly' },
+        expect.objectContaining({ outcome: 'sent', userId: daily.id, weekOf: '2026-08-26', cadence: 'daily' }),
+      ])
+      expect(provider.send).toHaveBeenCalledTimes(1)
+
+      // Monday: the weekly user is due, and the Aug 25 summary falls inside the
+      // week ending Aug 31; the daily user's window is [Aug 30, Aug 31), which
+      // contains nothing new since their Wednesday send.
+      const monday = await handleBuildDigest(
+        {},
+        { provider, now: new Date('2026-08-31T13:00:00Z') },
+      )
+      expect(monday.results).toEqual([
+        expect.objectContaining({ outcome: 'sent', userId: weekly.id, weekOf: '2026-08-31', cadence: 'weekly' }),
+        expect.objectContaining({ outcome: 'no_new_summaries', userId: daily.id, cadence: 'daily' }),
+      ])
+      expect(provider.send).toHaveBeenCalledTimes(2)
+    })
   })
 })

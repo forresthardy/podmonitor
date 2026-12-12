@@ -5,11 +5,11 @@ import type { SettingsView } from '@/lib/settings/types'
 import { useAsyncAction } from './hooks/use-async-action'
 
 /**
- * Settings: the two things a reader actually wants to change — what they care about, and
- * whether we email them.
+ * Settings: the things a reader actually wants to change — what they care about, and
+ * whether (and how often) we email them.
  *
- * Interest edits and the digest preference are separate actions with separate pending
- * state, because one failing must not silently discard the other. Recent digests are shown
+ * Interest edits and each preference are separate actions with separate pending state,
+ * because one failing must not silently discard the other. Recent digests are shown
  * read-only: "did last Monday's email go out" is the question this page gets asked, and
  * answering it here beats a support conversation.
  */
@@ -18,12 +18,16 @@ export function SettingsPanel({
   onAddInterest,
   onRemoveInterest,
   onSetDigestOptIn,
+  onSetAlertOptIn,
+  onSetDigestCadence,
   importSlot,
 }: {
   settings: SettingsView
   onAddInterest: (text: string) => Promise<void>
   onRemoveInterest: (interestId: string) => Promise<void>
   onSetDigestOptIn: (optIn: boolean) => Promise<void>
+  onSetAlertOptIn: (optIn: boolean) => Promise<void>
+  onSetDigestCadence: (cadence: 'weekly' | 'daily') => Promise<void>
   /** Extra subscription affordance (OPML import) shown alongside the interest editor. */
   importSlot?: ReactNode
 }) {
@@ -31,6 +35,8 @@ export function SettingsPanel({
   const add = useAsyncAction(onAddInterest, 'Could not add that interest')
   const remove = useAsyncAction(onRemoveInterest, 'Could not remove that interest')
   const digest = useAsyncAction(onSetDigestOptIn, 'Could not save your digest preference')
+  const alerts = useAsyncAction(onSetAlertOptIn, 'Could not save your alert preference')
+  const cadence = useAsyncAction(onSetDigestCadence, 'Could not save your digest frequency')
 
   async function submitInterest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -102,7 +108,52 @@ export function SettingsPanel({
       {importSlot}
 
       <section className="card stack">
+        <h2>Match alerts</h2>
+        <label className="row-tight" htmlFor="alert-opt-in">
+          <input
+            id="alert-opt-in"
+            type="checkbox"
+            checked={settings.alertEmailsOptIn}
+            disabled={alerts.pending}
+            onChange={(event) => alerts.run('alerts', event.target.checked)}
+          />
+          Email me when a fresh episode strongly matches my interests
+        </label>
+        <p className="muted">
+          {settings.alertEmailsOptIn
+            ? 'On — episodes that clear your match threshold are emailed within minutes, batched into one message. At most 3 alert emails a day.'
+            : 'Off — matches still appear in the app, you just will not be emailed as they arrive.'}
+        </p>
+        {alerts.error ? <p className="error">{alerts.error}</p> : null}
+      </section>
+
+      <section className="card stack">
         <h2>Weekly digest</h2>
+        <fieldset className="stack">
+          <legend>Digest frequency</legend>
+          <label className="row-tight" htmlFor="digest-cadence-weekly">
+            <input
+              id="digest-cadence-weekly"
+              type="radio"
+              name="digest-cadence"
+              checked={settings.digestCadence === 'weekly'}
+              disabled={cadence.pending}
+              onChange={() => cadence.run('cadence', 'weekly')}
+            />
+            Weekly — Monday mornings
+          </label>
+          <label className="row-tight" htmlFor="digest-cadence-daily">
+            <input
+              id="digest-cadence-daily"
+              type="radio"
+              name="digest-cadence"
+              checked={settings.digestCadence === 'daily'}
+              disabled={cadence.pending}
+              onChange={() => cadence.run('cadence', 'daily')}
+            />
+            Daily — every morning
+          </label>
+        </fieldset>
         <label className="row-tight" htmlFor="digest-opt-in">
           <input
             id="digest-opt-in"
@@ -111,14 +162,17 @@ export function SettingsPanel({
             disabled={digest.pending}
             onChange={(event) => digest.run('digest', event.target.checked)}
           />
-          Email me a digest of the week&apos;s summaries
+          Email me a digest of the period&apos;s summaries
         </label>
         <p className="muted">
           {settings.weeklyDigestOptIn
-            ? 'Sent Monday mornings, covering the previous week. Nothing is sent on a week with no summaries.'
+            ? settings.digestCadence === 'weekly'
+              ? 'Sent Monday mornings, covering the previous week. Nothing is sent on a week with no summaries.'
+              : 'Sent every morning, covering the previous day. Nothing is sent on a day with no summaries.'
             : 'Off — summaries still appear in the app, you just will not be emailed.'}
         </p>
         {digest.error ? <p className="error">{digest.error}</p> : null}
+        {cadence.error ? <p className="error">{cadence.error}</p> : null}
       </section>
 
       <section className="card stack">

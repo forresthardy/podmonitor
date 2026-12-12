@@ -41,6 +41,18 @@ export function SettingsForm({ initialSettings }: { initialSettings: SettingsVie
         })
         setSettings(response.settings)
       }}
+      onSetAlertOptIn={async (optIn) => {
+        const response = await patchJson<SettingsResponse>('/api/settings', {
+          alertEmailsOptIn: optIn,
+        })
+        setSettings(response.settings)
+      }}
+      onSetDigestCadence={async (cadence) => {
+        const response = await patchJson<SettingsResponse>('/api/settings', {
+          digestCadence: cadence,
+        })
+        setSettings(response.settings)
+      }}
       importSlot={<FeedImport />}
     />
   )

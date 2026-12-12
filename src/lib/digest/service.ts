@@ -1,17 +1,22 @@
 import { and, asc, eq, gte, lt } from 'drizzle-orm'
 import type { Database } from '@/db/client'
-import { episodes, podcasts, summaries, users } from '@/db/schema'
+import { episodes, podcasts, summaries, users, type DigestCadence } from '@/db/schema'
 import type { DigestSourceRow } from './assemble'
 
 /**
- * Accounts the weekly digest should go to.
+ * Accounts the digest should go to, with the cadence each one asked for.
  *
  * Filtered here rather than at send time so the opt-out in settings actually stops work:
  * a user who turned the digest off is never assembled for, never rendered, never queued.
  */
-export async function listSubscribedUserIds(db: Database): Promise<string[]> {
-  const rows = await db.select({ id: users.id }).from(users).where(eq(users.weeklyDigestOptIn, true))
-  return rows.map((row) => row.id)
+export async function listSubscribedUsers(
+  db: Database,
+): Promise<Array<{ id: string; digestCadence: DigestCadence }>> {
+  const rows = await db
+    .select({ id: users.id, digestCadence: users.digestCadence })
+    .from(users)
+    .where(eq(users.weeklyDigestOptIn, true))
+  return rows
 }
 
 /**

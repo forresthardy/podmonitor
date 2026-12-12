@@ -1,3 +1,4 @@
+import { escapeHtml } from '@/lib/email/escape'
 import type { DigestContent } from './assemble'
 
 export interface DigestEmailContent {
@@ -9,16 +10,6 @@ export interface DigestEmailContent {
 export interface RenderDigestOptions {
   /** Where the email's "open the app" link points, e.g. `https://podmonitor.example.com/dashboard`. */
   appUrl: string
-}
-
-/** Insight text and episode/podcast titles come from the LLM and RSS feeds — never trust them raw in HTML. */
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }
 
 function renderEpisodeSectionHtml(episode: DigestContent['episodes'][number]): string {

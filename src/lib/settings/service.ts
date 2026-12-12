@@ -16,14 +16,32 @@ import type { DigestView, InterestView, SettingsView } from './types'
 
 const RECENT_DIGEST_LIMIT = 8
 
-const digestPreferenceSchema = z.object({ weeklyDigestOptIn: z.boolean() })
+/**
+ * Notification preferences the PATCH endpoint accepts. Each field is optional so one
+ * write changes one preference; a body that names none of them is a caller bug.
+ */
+const notificationPreferencesSchema = z
+  .object({
+    weeklyDigestOptIn: z.boolean().optional(),
+    alertEmailsOptIn: z.boolean().optional(),
+    digestCadence: z.enum(['weekly', 'daily']).optional(),
+  })
+  .refine(
+    (preferences) => Object.keys(preferences).length > 0,
+    'at least one preference must be set',
+ )
 
 export async function getSettingsView(
   userId: string,
   db: Database = getDb(),
 ): Promise<SettingsView> {
   const [account] = await db
-    .select({ email: users.email, weeklyDigestOptIn: users.weeklyDigestOptIn })
+    .select({
+      email: users.email,
+      weeklyDigestOptIn: users.weeklyDigestOptIn,
+      alertEmailsOptIn: users.alertEmailsOptIn,
+      digestCadence: users.digestCadence,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1)
@@ -66,25 +84,32 @@ export async function getSettingsView(
   return {
     email: account.email,
     weeklyDigestOptIn: account.weeklyDigestOptIn,
+    alertEmailsOptIn: account.alertEmailsOptIn,
+    digestCadence: account.digestCadence,
     interests: interestViews,
     recentDigests: digestViews,
   }
 }
 
-export async function setDigestPreference(
+/**
+ * Applies a partial notification-preferences update. One PATCH changes one preference —
+ * the panel sends each toggle's value as the reader flips it, not a batch guess about
+ * what the page currently shows.
+ */
+export async function setNotificationPreferences(
   userId: string,
   input: unknown,
   db: Database = getDb(),
 ): Promise<SettingsView> {
-  const parsed = digestPreferenceSchema.safeParse(input)
+  const parsed = notificationPreferencesSchema.safeParse(input)
   if (!parsed.success) {
-    throw new AuthError('invalid_input', 'weeklyDigestOptIn must be true or false')
+    throw new AuthError(
+      'invalid_input',
+      'expected weeklyDigestOptIn (true/false), alertEmailsOptIn (true/false), or digestCadence (weekly/daily)',
+    )
   }
 
-  await db
-    .update(users)
-    .set({ weeklyDigestOptIn: parsed.data.weeklyDigestOptIn })
-    .where(eq(users.id, userId))
+  await db.update(users).set(parsed.data).where(eq(users.id, userId))
 
   return getSettingsView(userId, db)
 }
