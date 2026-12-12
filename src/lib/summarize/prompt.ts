@@ -1,5 +1,6 @@
 import type { TranscriptSegment } from '@/db/schema'
 import type { LLMMessage } from '@/lib/llm/types'
+import { summarizeMaxTranscriptChars } from '@/lib/env'
 
 /**
  * A transcript can run to tens of thousands of words; most providers (especially Groq's
@@ -7,7 +8,7 @@ import type { LLMMessage } from '@/lib/llm/types'
  * deliberate simplification for v1 — a future PR can add map-reduce summarization for
  * multi-hour episodes instead of silently cutting off the back half of the conversation.
  */
-const MAX_TRANSCRIPT_CHARS = 60_000
+const MAX_TRANSCRIPT_CHARS = summarizeMaxTranscriptChars()
 
 export interface SummarizationPromptInput {
   episodeTitle: string

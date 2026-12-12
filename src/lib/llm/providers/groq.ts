@@ -6,9 +6,11 @@ export const GROQ_BASE_URL = 'https://api.groq.com/openai/v1'
 
 /**
  * A fast, generous-limit model on Groq's free tier. Overridable via `LLM_MODEL` — this is
- * a config default, not a hard dependency.
+ * a config default, not a hard dependency. (Updated from `llama-3.3-70b-versatile`, which
+ * Groq restricted to enterprise plans on 2026-08-16; Groq's model ids are prefixed, e.g.
+ * `openai/gpt-oss-120b`.)
  */
-export const GROQ_DEFAULT_MODEL = 'llama-3.3-70b-versatile'
+export const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b'
 
 export interface GroqProviderOptions {
   apiKey: string

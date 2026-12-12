@@ -115,6 +115,16 @@ export function llmRetryBaseDelayMs(): number {
   return intEnv('LLM_RETRY_BASE_DELAY_MS', 2_000)
 }
 
+/**
+ * Character budget for the transcript passed to the summarizer (see
+ * `buildSummarizationPrompt`). The default fits paid context windows; Groq's free tier
+ * enforces an 8,000 tokens-per-minute request cap, so a free-tier deployment lowers this
+ * (~20,000 chars ≈ 5,000 tokens, leaving room for the prompt and the 2,000-token output).
+ */
+export function summarizeMaxTranscriptChars(): number {
+  return intEnv('SUMMARIZE_MAX_TRANSCRIPT_CHARS', 60_000)
+}
+
 export type EmbeddingProviderName = 'local' | 'openai'
 
 /**
