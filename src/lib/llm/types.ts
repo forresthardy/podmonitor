@@ -19,7 +19,7 @@ export interface LLMCompletionRequest {
 export interface LLMProvider {
   /** Short identifier for logging and for the `summaries.model` column, e.g. `groq`. */
   readonly name: string
-  /** The concrete model in use, e.g. `llama-3.3-70b-versatile`. */
+  /** The concrete model in use, e.g. `openai/gpt-oss-120b`. */
   readonly model: string
   /** Runs one completion and returns the raw text content. */
   complete(request: LLMCompletionRequest): Promise<string>

@@ -84,6 +84,44 @@ describe('scoreEpisodeText (cheap pass)', () => {
     ])
     expect(result.score).toBe(1)
   })
+
+  // Regression: found live during v1 QA against a real Lenny's Podcast RSS item. Episode
+  // descriptions arrive as raw show-note HTML (sponsor links, chapter markers, `<a href
+  // target>` attributes), and before this fix that markup was tokenized right alongside
+  // the real words — padding the bag-of-words vector with `a`, `href`, `target`, `blank`,
+  // URL fragments, etc. On the real row (a Lenny's episode titled almost verbatim after
+  // the interest, ~8KB of HTML show notes) that pushed the score down to 0.232 — skipped
+  // — versus 0.730 from the title alone. This fix recovers it to 0.352 (review); tags
+  // carry no topical signal, so a markup-wrapped description should score the same as
+  // its plain-text equivalent, which is what this test pins down.
+  it('scores an HTML-wrapped description the same as its plain-text equivalent', () => {
+    const interest = { id: 'sales', text: 'founder-led sales', weight: 1 }
+    // Same visible words in the same order in both — only the markup wrapping differs.
+    // The <a> tag's own attribute values (the href) are inside the tag and vanish with it;
+    // only the anchor's visible text survives, which the plain version reproduces exactly.
+    const visibleWords =
+      'Pete Kazanjy talks about founder-led sales and how to scale a sales team from zero. ' +
+      'Thank you to our sponsors Vanta https://vanta.com/lenny'
+    const htmlDescription =
+      '<p>Pete Kazanjy talks about founder-led sales and how to scale a sales team from zero.</p>' +
+      '<p><strong>Thank you to our sponsors</strong></p>' +
+      '<p>Vanta: <a target="_blank" href="https://vanta.com/lenny-tracking-param">https://vanta.com/lenny</a></p>'
+
+    const plainResult = scoreEpisodeText(
+      { title: 'Founder-led sales', description: visibleWords },
+      [interest],
+    )
+    const htmlResult = scoreEpisodeText(
+      { title: 'Founder-led sales', description: htmlDescription },
+      [interest],
+    )
+
+    // The equivalence is the point: markup contributes zero net signal once stripped,
+    // where before this fix an HTML-wrapped description would have scored measurably
+    // lower than the same words in plain text.
+    expect(htmlResult.score).toBeCloseTo(plainResult.score, 10)
+    expect(htmlResult.score).toBeGreaterThan(REVIEW_THRESHOLD)
+  })
 })
 
 describe('scoreEpisode (cheap-first, transcript on ambiguity)', () => {

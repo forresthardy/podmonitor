@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:seed": "tsx src/db/seed.ts",
     "queue:worker": "tsx src/queue/worker.ts"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "pg-boss": "^10.1.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "undici": "^6.28.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
@@ -46,6 +48,7 @@
     "eslint": "^9.16.0",
     "eslint-config-next": "^15.1.0",
     "jsdom": "^25.0.1",
+    "playwright": "^1.62.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"

@@ -2,6 +2,8 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { getDb, type Database } from '@/db/client'
 import { episodeInterestMatches, episodes, podcasts, summaries } from '@/db/schema'
 import { AuthError } from '@/lib/auth/errors'
+import { feedTranscriptCandidatesFor } from '@/lib/transcripts/enqueue-acquisition'
+import type { FeedTranscriptCandidate } from '@/lib/transcripts/types'
 import type { EpisodeLibraryItem } from './types'
 
 /**
@@ -72,7 +74,7 @@ export async function listEpisodeLibrary(
 }
 
 export interface RetryEnqueuer {
-  (episodeId: string): Promise<void>
+  (episodeId: string, feedTranscripts: FeedTranscriptCandidate[]): Promise<void>
 }
 
 /**
@@ -92,7 +94,7 @@ export async function retryFailedEpisode(
   db: Database = getDb(),
 ): Promise<void> {
   const [match] = await db
-    .select({ status: episodes.status })
+    .select({ status: episodes.status, transcriptUrl: episodes.transcriptUrl })
     .from(episodeInterestMatches)
     .innerJoin(episodes, eq(episodes.id, episodeInterestMatches.episodeId))
     .where(
@@ -116,5 +118,7 @@ export async function retryFailedEpisode(
     .set({ status: 'discovered', failureReason: null, updatedAt: new Date() })
     .where(eq(episodes.id, episodeId))
 
-  await enqueue(episodeId)
+  // A publisher transcript candidate must ride along on retry too, or a retry after an
+  // ASR failure would never get a second chance at the feed tag it started with.
+  await enqueue(episodeId, feedTranscriptCandidatesFor(match))
 }
