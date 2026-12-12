@@ -27,7 +27,22 @@ describe('findUngroundedQuotes', () => {
     expect(findUngroundedQuotes(quotes, SEGMENTS)).toEqual([])
   })
 
-  it('flags a quote whose timestamp falls in a gap between segments', () => {
+  it('accepts a timestamp inside a sub-second gap between adjacent segments', () => {
+    // Whisper segments carry micro-gaps (e.g. 314.02–314.14 between two real segments)
+    // and model timestamps drift a second or two — observed in QA on a real episode.
+    const gappy = [
+      { start: 0, end: 10, text: 'first segment' },
+      { start: 10.02, end: 20, text: 'second segment' },
+      { start: 20.05, end: 35, text: 'third segment' },
+    ]
+    const quotes = [
+      { quote: 'in the micro-gap', speaker: 'x', timestampSec: 10.01 },
+      { quote: 'just before speech', speaker: 'x', timestampSec: 17.9 },
+    ]
+    expect(findUngroundedQuotes(quotes, gappy)).toEqual([])
+  })
+
+  it('still flags a timestamp outside every segment even with tolerance', () => {
     const quotes = [{ quote: 'time travel', speaker: 'x', timestampSec: 9999 }]
     expect(findUngroundedQuotes(quotes, SEGMENTS)).toEqual([
       { quote: 'time travel', timestampSec: 9999 },
