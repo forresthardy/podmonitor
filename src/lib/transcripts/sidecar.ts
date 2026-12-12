@@ -1,5 +1,6 @@
 import { openAsBlob } from 'node:fs'
 import { basename } from 'node:path'
+import { Agent } from 'undici'
 import { z } from 'zod'
 import type { TranscriptSegment } from './types'
 
@@ -82,11 +83,30 @@ export async function transcribeAudioFile(
   const timeout = AbortSignal.timeout(options.timeoutMs)
   const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout
 
+  // Node's global fetch (undici) has its own headersTimeout/bodyTimeout (60s/300s by
+  // default) *independent* of the AbortSignal above. ASR of a real episode is one long
+  // synchronous request with nothing sent back until it finishes, so the default 5-minute
+  // headers timeout kills every transcription of a full-length episode -- deterministically,
+  // every retry included -- well before options.timeoutMs (meant to be the real budget) ever
+  // gets a say. A dedicated dispatcher, sized to the same configured timeout, closes that gap.
+  const dispatcher = new Agent({ headersTimeout: options.timeoutMs, bodyTimeout: options.timeoutMs })
+
   let response: Response
   try {
-    response = await fetch(endpoint, { method: 'POST', body: form, signal })
+    response = await fetch(endpoint, {
+      method: 'POST',
+      body: form,
+      signal,
+      // @ts-expect-error -- `dispatcher` is an undici-only fetch extension not in lib.dom's RequestInit
+      dispatcher,
+    })
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error)
+    // undici's fetch() wraps the real failure (ECONNRESET, timeout, DNS, ...) in a generic
+    // "fetch failed" TypeError and puts the useful part in `.cause` -- without it every
+    // network failure is indistinguishable from every other one in logs and retry output.
+    const message = error instanceof Error ? error.message : String(error)
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : undefined
+    const detail = cause ? `${message}: ${cause}` : message
     throw new SidecarError(`transcription sidecar unreachable at ${endpoint.href}: ${detail}`)
   }
 
