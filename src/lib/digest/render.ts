@@ -55,7 +55,7 @@ export function renderDigestEmail(
   options: RenderDigestOptions,
 ): DigestEmailContent {
   const episodeCount = content.episodes.length
-  const subject = `Your Podmonitor digest: ${episodeCount} new episode${episodeCount === 1 ? '' : 's'}`
+  const subject = `Your Podcap digest: ${episodeCount} new episode${episodeCount === 1 ? '' : 's'}`
 
   const html = `<!doctype html>
 <html>
@@ -65,13 +65,13 @@ export function renderDigestEmail(
       ${content.episodes.map(renderEpisodeSectionHtml).join('')}
     </table>
     <p style="margin-top:24px;">
-      <a href="${options.appUrl}">Open Podmonitor</a> to read the full summaries and insight links.
+      <a href="${options.appUrl}">Open Podcap</a> to read the full summaries and insight links.
     </p>
   </body>
 </html>`
 
   const text = [
-    `Your Podmonitor digest — week of ${content.weekOf}`,
+    `Your Podcap digest — week of ${content.weekOf}`,
     '',
     ...content.episodes.flatMap(renderEpisodeSectionText),
     `Open the app: ${options.appUrl}`,
