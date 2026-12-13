@@ -26,6 +26,11 @@ main {
   padding: 3rem 1.25rem;
 }
 
+/* Public pages escape the reading column; everything else about `main` carries over. */
+main.marketing {
+  max-width: 72rem;
+}
+
 a {
   color: var(--accent);
 }

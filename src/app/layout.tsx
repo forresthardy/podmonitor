@@ -7,12 +7,15 @@ export const metadata: Metadata = {
   description: 'Listen once, read in minutes, remember forever.',
 }
 
+/**
+ * Chrome-free root: html/body, globals, and the metadata template only. The reading
+ * column lives in the (app) route group and the public canvas in (marketing) — route
+ * groups never appear in URLs, so every route keeps its address.
+ */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>
-        <main>{children}</main>
-      </body>
+      <body>{children}</body>
     </html>
   )
 }
