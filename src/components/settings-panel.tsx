@@ -21,6 +21,7 @@ export function SettingsPanel({
   onSetAlertOptIn,
   onSetDigestCadence,
   importSlot,
+  billingSlot,
 }: {
   settings: SettingsView
   onAddInterest: (text: string) => Promise<void>
@@ -30,6 +31,8 @@ export function SettingsPanel({
   onSetDigestCadence: (cadence: 'weekly' | 'daily') => Promise<void>
   /** Extra subscription affordance (OPML import) shown alongside the interest editor. */
   importSlot?: ReactNode
+  /** Billing plan card, rendered only while BILLING_ENABLED is on (absent otherwise). */
+  billingSlot?: ReactNode
 }) {
   const [draft, setDraft] = useState('')
   const add = useAsyncAction(onAddInterest, 'Could not add that interest')
@@ -106,6 +109,8 @@ export function SettingsPanel({
       </section>
 
       {importSlot}
+
+      {billingSlot}
 
       <section className="card stack">
         <h2>Match alerts</h2>
