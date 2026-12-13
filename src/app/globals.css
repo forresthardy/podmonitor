@@ -31,6 +31,20 @@ main.marketing {
   max-width: 72rem;
 }
 
+/* Public navigation: wordmark left, links right, no app chrome. */
+.marketing-nav {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+  margin-bottom: 2.5rem;
+}
+
+.wordmark {
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 a {
   color: var(--accent);
 }
