@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { appBaseUrl } from '@/lib/env'
 import './globals.css'
 
 export const metadata: Metadata = {
+  // Canonical-URL base for openGraph and the SEO files; no OG image assets exist yet.
+  metadataBase: new URL(appBaseUrl()),
   title: 'Podcap',
   description: 'Listen once, read in minutes, remember forever.',
 }
