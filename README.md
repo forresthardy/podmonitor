@@ -37,6 +37,9 @@ Register an account at `/register`, add interests on `/dashboard`, and check
 `GET /api/health` — it reports database reachability, whether the `vector` extension is
 installed, and the pg-boss queue state.
 
+The public surface — the landing page at `/` and `/pricing` — is crawlable plain HTML
+with its own robots.txt and sitemap; every app route is disallowed to crawlers.
+
 Run the pipeline worker (currently a logging stub per queue) in a second terminal:
 
 ```bash
@@ -62,6 +65,10 @@ npm run queue:worker
 | `TEST_DATABASE_URL` | Database used by `npm test`; created automatically if missing |
 | `BCRYPT_COST` | bcrypt work factor (12 by default; CI and local tests use 4) |
 | `SESSION_TTL_DAYS` | Session lifetime, default 30 days |
+| `BILLING_ENABLED` | Switches the billing surface on; `false` by default, so no billing UI renders, the billing API routes 404, and the Stripe SDK is never loaded |
+| `STRIPE_SECRET_KEY` | Required when billing is on; never read while it is off |
+| `STRIPE_WEBHOOK_SECRET` | Verifies `/api/billing/webhook` signatures when billing is on |
+| `STRIPE_PRICE_ID` | The subscription price hosted Checkout sells when billing is on |
 
 ## Authentication design
 
@@ -107,7 +114,9 @@ podcasts ── episodes ─┬─ transcripts
                       └─ summaries
 ```
 
-- `users`, `sessions`, `interests` — accounts and per-user topic weights.
+- `users`, `sessions`, `interests` — accounts and per-user topic weights. `users` also
+  carries the billing state (`plan` defaulting to `free`, Stripe customer/subscription ids,
+  `current_period_end`), written only through the billing webhook's single update path.
 - `podcasts`, `episodes` — feeds and their items, deduped on `(podcast_id, guid)`.
 - `transcripts` — one row per episode, tracking source (`rss`, `asr`) and status.
 - `summaries` — per-user, per-episode structured output with an interest-match score.
