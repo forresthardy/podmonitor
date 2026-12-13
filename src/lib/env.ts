@@ -232,3 +232,25 @@ export function appBaseUrl(): string {
 export function digestDryRunDefault(): boolean {
   return (process.env.DIGEST_DRY_RUN ?? 'false').trim().toLowerCase() === 'true'
 }
+
+/**
+ * Whether the billing surface is switched on at all. Defaults to false and is read at
+ * every billing call site before anything Stripe-related happens: while it is off, no
+ * billing UI renders, the billing routes 404, and the Stripe SDK is never loaded.
+ */
+export function billingEnabled(): boolean {
+  return (process.env.BILLING_ENABLED ?? 'false').trim().toLowerCase() === 'true'
+}
+
+/** Required once the flag is on; never read while it is off. */
+export function stripeSecretKey(): string {
+  return requireEnv('STRIPE_SECRET_KEY')
+}
+
+export function stripeWebhookSecret(): string {
+  return requireEnv('STRIPE_WEBHOOK_SECRET')
+}
+
+export function stripePriceId(): string {
+  return requireEnv('STRIPE_PRICE_ID')
+}
