@@ -45,6 +45,12 @@ main.marketing {
   text-decoration: none;
 }
 
+.price {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 0;
+}
+
 a {
   color: var(--accent);
 }
