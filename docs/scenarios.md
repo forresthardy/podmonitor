@@ -41,11 +41,15 @@ Every scenario in §5 is built from these rates. Sources and dates inline; the t
 
 Steady-state paid subscribers ≈ (new paid per month) ÷ (monthly churn). Traffic is the model's softest input: founder-led community participation plus SEO compounding, modeled at 1,500 / 5,000 / 15,000 visitors-per-month by month 6 for bear/base/bull. No reliable benchmark exists for community-post conversion — founder reports are anecdotal[^fun] — so traffic is where the model is most likely to be wrong, and §7 says what to measure first.
 
+One mechanism for closing that softness has evidence behind it (researched December 13, 2026): public programmatic pages built from data the pipeline already generates — episode-summary pages for the episode-utility query cluster and editorial "best podcasts for [profession]" pages for the discovery cluster — shipped in disciplined cohorts and gated on keyword-volume validation, since no reliable monthly volumes exist for these queries yet (full playbook and sources: strategy.md Part 4). SEO compounds in months from a new domain, so it does not change the 12-month tables below; it is the year-two amplifier of the bull case, conditional on that validation.
+
 ## 4. Willingness to pay, verified
 
 Published prices, October–December 2026: Stratechery Plus $15/mo[^wtp]; AI executive briefings $12–49/mo tiers[^wtp]; NewsFlick $9–30/mo promotional ($30–64 list)[^wtp]; Executive Intelligence Brief CHF60/mo weekly, CHF120 daily, CHF450 team[^wtp]; Debriefing competitor monitoring $80–320/mo[^wtp]. B2B anchors: Podscan $100–200/mo self-serve tiers (and $5,000–10,000/mo enterprise; a secondary page shows $2,500/$5,000 — a version inconsistency on their own site)[^ps3]; Rephonic $99–299/mo[^comp]; Podchaser Pro ~$5,000/yr for three users (reported, quote-based)[^comp].
 
 The bands that matter: **$10–25/mo** for individual professional curation, **$25–75/mo** for serious executive monitoring, **$80–320/mo** for specialist analyst/investor intelligence[^wtp]. Podcap's wedge price of $15/mo sits at the bottom of the first band — defensible, but it means the consumer wedge must win on *unlimited feeds + personalization*, not on price alone, because $15/mo buys a lot of curation in this market. The B2B ladder ($150–350/mo team tier) sits in the documented gap between Rephonic's $99 and Podscan's $100+ per-seat floors.
+
+Modeling note (December 13): the tables in §5 price the wedge at $15/mo — the bottom of the first band. $19 is defensible on these comparables and would lift every consumer figure ~27% at the same conversion and churn; the tables keep $15 as the conservative case.
 
 ## 5. Scenario models
 
@@ -108,6 +112,7 @@ Read this table as: **both main paths are worth ~$15–21k/yr in expectation, ha
 - **Consumer path becomes interesting** if activated→paid holds ≥8% *and* churn ≤5%/mo: base case then sustains ~120 subs ≈ $1,800 MRR on the same traffic. It becomes dead if conversion lands at the newsletter median (0.62%): steady-state is ~5 subs. The entire consumer bet lives between those two numbers, and only the pilot measures them.
 - **B2B Option A becomes unattractive** if catalog monitoring needs >1M requests/mo before ~20 clients (COGS ~$1,800/mo[^ln] eats the margin at 10 clients) or if Podscan's new owner cuts entry pricing below ~$50/mo. It becomes compelling if one vertical's monitoring fits under ~300k requests/mo — a testable engineering question that costs almost nothing to check before selling.
 - **The single most leveraged real-world variable is the pilot's conversion count**, because it replaces three modeled rates (activation, conversion, churn) with measured ones. Everything else in the model is second-order.
+- **Acquisition evidence (added December 13) does not move the year-one numbers but conditions the bull case.** AI-referred traffic converts at 1.18–5× organic but at ~2.6% of organic volume[^seo] — a trickle; programmatic episode pages are the plausible path to the 15,000-visitors/mo bull input, but only if keyword tools confirm real query volume and early pages index. If either fails, keep the traffic assumptions and the 55/35/10 weights — nothing else in this model depends on SEO.
 
 ## 8. Conclusions
 
@@ -134,3 +139,4 @@ Read this table as: **both main paths are worth ~$15–21k/yr in expectation, ha
 [^ln]: listennotes.com/api/pricing (accessed Dec 2026): Free 150 req/mo; Pro $200 base fee in any month with usage, 5,000 requests included, $1.60/1k to 1M, $1.30/1k from 1–5M; transcription $0.01/min after 3,000 included. Worked examples: 100k req/mo ≈ $352; 1M req/mo ≈ $1,792.
 [^wtp]: Published pricing, Oct–Dec 2026: stratechery.com ($15/mo); execintelbrief.com (CHF60/120/450); newsflick.ai ($9–64); debriefing.io ($80–320); inklessdaily.com ($12–49). Bands are synthesis of these comparables.
 [^indie]: see [^fun].
+[^seo]: AEO/SEO evidence: [SEO Works 95-property benchmark (Sep 2025–Aug 2026)](https://zenodo.org/records/23040388/files/ai-referral-traffic-2026-benchmark-paper.pdf?download=1) — AI sessions 2.6% of organic, 1.18× conversion; [kozec.ai cross-study 4–5× premium (Jun 2026)](https://kozec.ai/ai-sourced-traffic-conversion-rates-vs-organic-search/); [searchenginejournal.com (Nov 2026)](https://www.searchenginejournal.com/ai-visibility-isnt-a-sham-most-ways-of-measuring-it-are/594405/) — ChatGPT ≈0.62% of Google organic. Programmatic playbook and remaining sources: strategy.md Part 4 (added December 13, 2026).
