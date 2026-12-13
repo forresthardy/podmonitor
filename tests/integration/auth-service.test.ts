@@ -24,7 +24,7 @@ describe('registerUser', () => {
   it('creates the user, issues a session, and stores only a bcrypt hash', async () => {
     const { user, session } = await registerUser(READER)
 
-    expect(user).toEqual({ id: expect.any(String), email: READER.email })
+    expect(user).toEqual({ id: expect.any(String), email: READER.email, plan: 'free' })
     expect(session.token).toMatch(/^[A-Za-z0-9_-]{43}$/)
     expect(session.expiresAt.getTime()).toBeGreaterThan(Date.now())
 

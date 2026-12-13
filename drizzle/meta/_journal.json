@@ -50,6 +50,13 @@
       "when": 1797055036335,
       "tag": "0006_usage_instrumentation",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797133119012,
+      "tag": "0007_modern_doctor_octopus",
+      "breakpoints": true
     }
   ]
 }

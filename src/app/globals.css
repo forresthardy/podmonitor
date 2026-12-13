@@ -26,6 +26,31 @@ main {
   padding: 3rem 1.25rem;
 }
 
+/* Public pages escape the reading column; everything else about `main` carries over. */
+main.marketing {
+  max-width: 72rem;
+}
+
+/* Public navigation: wordmark left, links right, no app chrome. */
+.marketing-nav {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+  margin-bottom: 2.5rem;
+}
+
+.wordmark {
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.price {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 0;
+}
+
 a {
   color: var(--accent);
 }

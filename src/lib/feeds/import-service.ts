@@ -1,8 +1,9 @@
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, type Database } from '@/db/client'
-import { podcasts } from '@/db/schema'
+import { podcasts, users } from '@/db/schema'
 import { AuthError } from '@/lib/auth/errors'
+import { planAllowsShowInsert, ShowLimitError } from '@/lib/billing/entitlements'
 import { recordFirstAppEventQuietly } from '@/lib/telemetry/events'
 import { MAX_IMPORT_FEEDS, isFeedUrl } from './opml'
 
@@ -90,6 +91,22 @@ export async function importFeeds(
 
   if (valid.length === 0) {
     return { imported: [], skipped: [], invalid }
+  }
+
+  // The free plan's show limit. Only feeds this import would actually add count —
+  // re-importing an existing list consumes nothing (see entitlements.ts for why the
+  // limit lives on the import action in v1).
+  if (options.userId) {
+    const existing = await existingFeedUrls(valid, db)
+    const newCount = valid.filter((feedUrl) => !existing.has(feedUrl)).length
+    const [account] = await db
+      .select({ plan: users.plan })
+      .from(users)
+      .where(eq(users.id, options.userId))
+      .limit(1)
+    if (account && !planAllowsShowInsert(account.plan, newCount)) {
+      throw new ShowLimitError()
+    }
   }
 
   const inserted = await db

@@ -1,6 +1,6 @@
 import { and, eq, gt, lt } from 'drizzle-orm'
 import { getDb } from '@/db/client'
-import { sessions, users } from '@/db/schema'
+import { sessions, users, type UserPlan } from '@/db/schema'
 import { sessionTtlDays } from '@/lib/env'
 import { recordAppEventQuietly } from '@/lib/telemetry/events'
 import { parseCredentials } from './credentials'
@@ -12,6 +12,8 @@ import { createSessionToken, hashSessionToken, sessionExpiryFrom } from './sessi
 export interface AuthenticatedUser {
   id: string
   email: string
+  /** Read with the id/email in one query; the billing UI is the only consumer so far. */
+  plan: UserPlan
 }
 
 export interface IssuedSession {
@@ -54,7 +56,7 @@ export async function registerUser(input: unknown): Promise<AuthResult> {
     const inserted = await getDb()
       .insert(users)
       .values({ email, passwordHash })
-      .returning({ id: users.id, email: users.email })
+      .returning({ id: users.id, email: users.email, plan: users.plan })
     const user = inserted[0]
     if (!user) throw new Error('user insert returned no row')
     await recordAppEventQuietly(getDb(), { userId: user.id, name: 'account_created' })
@@ -73,7 +75,12 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
   const { email, password } = parseCredentials(input)
 
   const found = await getDb()
-    .select({ id: users.id, email: users.email, passwordHash: users.passwordHash })
+    .select({
+      id: users.id,
+      email: users.email,
+      plan: users.plan,
+      passwordHash: users.passwordHash,
+    })
     .from(users)
     .where(eq(users.email, email))
     .limit(1)
@@ -92,7 +99,7 @@ export async function loginUser(input: unknown): Promise<AuthResult> {
   }
 
   return {
-    user: { id: record.id, email: record.email },
+    user: { id: record.id, email: record.email, plan: record.plan },
     session: await issueSession(record.id),
   }
 }
@@ -102,7 +109,7 @@ export async function resolveSession(token: string | undefined): Promise<Authent
   if (!token) return null
 
   const rows = await getDb()
-    .select({ id: users.id, email: users.email })
+    .select({ id: users.id, email: users.email, plan: users.plan })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(

@@ -30,6 +30,9 @@ export const transcriptSource = pgEnum('transcript_source', ['feed_tag', 'asr', 
 /** How often a subscriber wants their digest email. */
 export const digestCadence = pgEnum('digest_cadence', ['weekly', 'daily'])
 
+/** The plan a user is on. Text in the database — paid/free is the only distinction the app makes. */
+export type UserPlan = 'free' | 'paid'
+
 export const insightRelation = pgEnum('insight_relation', ['extends', 'contradicts', 'echoes'])
 
 /**
@@ -89,6 +92,16 @@ export const users = pgTable(
     alertEmailsOptIn: boolean('alert_emails_opt_in').notNull().default(false),
     /** Digest email frequency. Weekly keeps the behaviour every existing account had. */
     digestCadence: digestCadence('digest_cadence').notNull().default('weekly'),
+    /**
+     * Billing state. Every user starts free; the columns fill through the billing
+     * webhook's single write path (src/lib/billing/service.ts) and only while
+     * BILLING_ENABLED is on. `current_period_end` is the subscription's, not a grant
+     * of access by itself — the plan column is what the app reads.
+     */
+    plan: text('plan').$type<UserPlan>().notNull().default('free'),
+    stripeCustomerId: text('stripe_customer_id'),
+    stripeSubscriptionId: text('stripe_subscription_id'),
+    currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex('users_email_unique').on(table.email)],

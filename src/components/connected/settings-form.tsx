@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FeedImport } from '@/components/feed-import'
 import { SettingsPanel } from '@/components/settings-panel'
 import { deleteJson, getJson, patchJson, postJson } from '@/lib/http-client'
@@ -16,7 +16,14 @@ interface SettingsResponse {
  * merging a guess: the interest list is server-ordered, and an add that collided with an
  * existing interest changes nothing at all — a local append would have shown a phantom row.
  */
-export function SettingsForm({ initialSettings }: { initialSettings: SettingsView }) {
+export function SettingsForm({
+  initialSettings,
+  billingSlot,
+}: {
+  initialSettings: SettingsView
+  /** Rendered by the page only while BILLING_ENABLED is on; passed through untouched. */
+  billingSlot?: ReactNode
+}) {
   const [settings, setSettings] = useState(initialSettings)
 
   async function refresh(): Promise<void> {
@@ -54,6 +61,7 @@ export function SettingsForm({ initialSettings }: { initialSettings: SettingsVie
         setSettings(response.settings)
       }}
       importSlot={<FeedImport />}
+      billingSlot={billingSlot}
     />
   )
 }
