@@ -195,8 +195,19 @@ function periodEndFrom(subscription: Stripe.Subscription): Date | null {
   return firstItem ? new Date(firstItem * 1000) : null
 }
 
-function stringOrNull(value: string | Stripe.Checkout.Session.Subscription | Stripe.Customer | null): string | null {
+/**
+ * Stripe's expandable fields arrive as an id string or a full object depending on
+ * expansion, so resolve them at runtime instead of pinning one shape.
+ */
+function stringOrNull(value: unknown): string | null {
   if (typeof value === 'string') return value
-  if (value && typeof value === 'object' && 'id' in value) return value.id
+  if (
+    value &&
+    typeof value === 'object' &&
+    'id' in value &&
+    typeof (value as { id: unknown }).id === 'string'
+  ) {
+    return (value as { id: string }).id
+  }
   return null
 }

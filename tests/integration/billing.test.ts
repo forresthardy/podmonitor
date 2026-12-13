@@ -110,7 +110,9 @@ async function seedUser(email: string): Promise<FakeCookieStore> {
 }
 
 async function userRow(userId: string): Promise<typeof users.$inferSelect> {
-  const [row] = await getDb().select().from(users).where(eq(users.id, userId)).limit(1)
+  const rows = await getDb().select().from(users).where(eq(users.id, userId)).limit(1)
+  const row = rows[0]
+  if (!row) throw new Error(`user ${userId} not found in test database`)
   return row
 }
 
